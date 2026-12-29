@@ -1,0 +1,20 @@
+__pycache__/
+.pytest_cache/
+.venv/
+reports/*
+!reports/06aeff20ee5645abb2a942a45c5b3842.json
+!reports/6f3c3c0b2fdf468486c4abb602404c20.json
+!reports/02edb7cab5a34f209b901f0ecd34d18a.json
+!reports/3653c30211db46baa890e0e1305c5d57.json
+baseline.json
+
+# Local data, diagnostics, credentials and model assets
+.env
+.env.*
+*.pem
+*.key
+*.gguf
+*.tmp
+*.log
+.qodo/
+evidence/

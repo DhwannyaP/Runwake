@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "run_id": "3653c30211db46baa890e0e1305c5d57",
+  "generation": 1,
+  "source_sha256": "ead8dda5402fa64d516cce4f8a8951a2f825329aefbd4f398bf713242e799d6c",
+  "smoke": {
+    "verdict": "pass",
+    "detail": "GET /quote returned 200 and both expected fields"
+  },
+  "context": {
+    "fixture_version": 1,
+    "workload_sha256": "4920c1f316e7ca254f3e3f50694fdd0b2e1b7f5c161b737db13abcd76493cf99",
+    "config_sha256": "b116f82c125896e9b61f0a36b17daa29e57307e88dc536e8af570a00e651d2b9",
+    "runner": [
+      "Windows",
+      "11",
+      "AMD64",
+      "Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",
+      12,
+      "redacted-for-repository"
+    ],
+    "tools": {
+      "uvicorn": "0.41.0",
+      "fastapi": "0.135.1",
+      "httpx": "0.28.1",
+      "k6": "k6.EXE v1.4.2 (commit/5b725e8a6a, go1.25.4, windows/amd64)",
+      "python": "3.12.14"
+    }
+  },
+  "baseline_runs": [
+    "d9175c8e928e48d4b1328d760adcf373",
+    "0456a33418a04ed8ac565395ba1ccedf",
+    "06aeff20ee5645abb2a942a45c5b3842"
+  ],
+  "measured": {
+    "errors": 0,
+    "p95_ms": 102.7674,
+    "dropped": 0,
+    "completed": 121,
+    "timeouts": 0,
+    "attempted": 121,
+    "requests_per_second": 20.166666666666668
+  },
+  "reference_p95_ms": 99.9927,
+  "verdict": "pass",
+  "detail": "p95 102.8 ms across 121 responses"
+}

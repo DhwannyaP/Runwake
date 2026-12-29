@@ -1,0 +1,5 @@
+source = "demo.py"
+port = 18761
+p95_budget_ms = 180
+relative_percent = 60
+minimum_delta_ms = 70

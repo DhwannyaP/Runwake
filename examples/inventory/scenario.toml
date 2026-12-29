@@ -1,0 +1,36 @@
+name = "inventory"
+entrypoint = "app:app"
+files = ["app.py", "logic.py"]
+port = 18762
+readiness = "/ready"
+startup_timeout = 8
+
+[[checks]]
+id = "stock"
+method = "GET"
+path = "/inventory/widget"
+status = 200
+fields = {sku = "widget", available = 7}
+
+[[checks]]
+id = "quote"
+method = "POST"
+path = "/quote"
+status = 200
+json = {sku = "widget", quantity = 2}
+fields = {sku = "widget", quantity = 2, total_minor = 2500}
+
+[[checks]]
+id = "unavailable"
+method = "POST"
+path = "/quote"
+status = 409
+json = {sku = "widget", quantity = 8}
+fields = {detail = "Insufficient stock"}
+
+[[checks]]
+id = "unknown-item"
+method = "GET"
+path = "/inventory/missing"
+status = 404
+fields = {detail = "Unknown SKU"}

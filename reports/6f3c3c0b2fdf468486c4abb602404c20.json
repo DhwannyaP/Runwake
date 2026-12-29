@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "run_id": "6f3c3c0b2fdf468486c4abb602404c20",
+  "generation": 1,
+  "source_sha256": "ca40ba161c0892e13ee0373c9ec9b33de5410817eab479e52ddacee36422d6a1",
+  "smoke": {
+    "verdict": "failure",
+    "detail": "response mismatch at units, expected 7"
+  },
+  "verdict": "failure",
+  "detail": "response mismatch at units, expected 7"
+}
