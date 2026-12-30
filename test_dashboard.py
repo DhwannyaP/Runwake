@@ -70,3 +70,52 @@ def test_contract_feed_allowlist(tmp_path):
 def test_oversized_report_ignored(tmp_path):
     (tmp_path / ("d" * 32 + ".json")).write_bytes(b" " * 262145)
     assert reports(tmp_path)["unreadable"] == 1
+
+
+def test_dashboard_cli_port():
+    # Use an OS-assigned loopback port to avoid a race with other services.
+    import queue
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent
+    proc = subprocess.Popen(
+        [sys.executable, "-B", str(root / "runwake.py"), "dashboard", "--port", "0"],
+        cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True,
+    )
+    lines = queue.Queue()
+    reader = Thread(target=lambda: lines.put(proc.stdout.readline()), daemon=True)
+    reader.start()
+    try:
+        line = lines.get(timeout=15).strip()
+        assert line.startswith("Runwake dashboard: http://127.0.0.1:"), line
+        url = line.split("Runwake dashboard: ", 1)[1]
+        with httpx.Client(base_url=url, trust_env=False, timeout=3) as client:
+            assert client.get("/").status_code == 200
+            assert "runs" in client.get("/api/runs").json()
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+        reader.join(timeout=5)
+        proc.stdout.close()
+
+
+@pytest.mark.parametrize("args", [("smoke", "8767"), ("dashboard", "-1"), ("dashboard", "65536")])
+def test_dashboard_cli_rejects_invalid_port(args):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent
+    result = subprocess.run(
+        [sys.executable, "-B", str(root / "runwake.py"), args[0], "--port", args[1]],
+        cwd=root, capture_output=True, text=True, timeout=10,
+    )
+    assert result.returncode == 2
+    assert "--port" in result.stderr

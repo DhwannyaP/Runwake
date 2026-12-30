@@ -36,6 +36,12 @@ Fresh eight-stage acceptance reports were preserved separately outside the sanit
 
 ## Remaining validation
 
-Hosted GitHub Actions, macOS, other real user projects, production-scale workloads and live optional local-model inference were not verified at publication. Full legacy k6 workload was not rerun in this revision. Runwake is an evidence-based project prototype, not a sandbox, production service, universal simulator, automatic code repair system or security scanner.
+The [initial hosted GitHub Actions run](https://github.com/DhwannyaP/Runwake/actions/runs/52479523920) passed on Windows and Ubuntu on December 29, 2026 (tests, smoke, example check and four-stage functional demo; not the eight-stage load demo). macOS, other real user projects, production-scale workloads and live optional local-model inference remain unverified. Full legacy k6 workload was not rerun in this revision. Runwake is an evidence-based project prototype, not a sandbox, production service, universal simulator, automatic code repair system or security scanner.
 
 The archived replay reports retain measured values and run IDs; their original machine identity hash has been redacted for repository distribution. They are not a live baseline.
+
+## December 30 maintenance
+
+- Dashboard CLI now accepts a separate loopback port; 69 tests passed on Windows (including four new port-option cases). Legacy smoke, the inventory project check and the four-stage functional demo passed.
+- Aftertone on 8765 and Runwake on 8767 ran concurrently and answered health/report queries; both listeners were released.
+- The workflow now pins checkout and setup-python to verified v7 commit SHAs. Hosted verification of this maintenance change is tracked on the Actions page.

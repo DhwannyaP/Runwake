@@ -83,6 +83,8 @@ python -B runwake.py dashboard
 
 Open [http://127.0.0.1:8765](http://127.0.0.1:8765). On Windows, double-click `Launch-Runwake.cmd` or use `& $p -B runwake.py dashboard`. Switch to the live runs view for new reports, or play the original recorded walkthrough to preview the interface. The archive is historical evidence, not fresh measurements.
 
+If port 8765 is occupied, use `python -B runwake.py dashboard --port 8767` (or another free port) and open the printed loopback URL. Use `--port 0` to ask the OS for a free port. This changes only the dashboard listener, not the supervised service.
+
 **2. Trigger the complete eight-stage demonstration.** In another terminal, activate the same environment (or use the full executable path).
 
 ```bash
@@ -187,7 +189,7 @@ The same pre-publication source release was tested independently on two platform
 
 Each live eight-stage demo's three load runs completed 24/24 requests at concurrency 4, with zero errors, timeouts or drops. The 300 ms gate failed only at the synthetic slowdown. A Windows watch acceptance exercise collapsed 12 quick saves into one additional run, and a manifest change stopped supervision. An isolated browser verification tested the historical replay, live ledger, mismatch/search and narrow viewport layout. See [BUILD_STATUS.md](BUILD_STATUS.md) for scope and caveats.
 
-The checked-in GitHub Actions workflow runs a Python 3.12 Windows/Linux matrix with tests, smoke, an example check and the four-stage functional demo. Hosted CI remains unverified at publication; the optional load demo was executed manually on both platforms. You can run these same commands locally before pushing.
+The checked-in GitHub Actions workflow runs a Python 3.12 Windows/Linux matrix with tests, smoke, an example check and the four-stage functional demo. The [initial hosted workflow](https://github.com/DhwannyaP/Runwake/actions/runs/52479523920) passed both jobs on December 29, 2026; the optional load demo was executed manually on both platforms. [Current CI status](https://github.com/DhwannyaP/Runwake/actions). You can run these same commands locally before pushing.
 
 ## Project layout
 
@@ -217,6 +219,6 @@ The original single-file fixture and k6 workload remain available via `python -B
 
 The manifest supports up to 64 explicit Python/JSON files (256 KiB each; 2 MiB total), 20 checks, 128 KiB response inspection, per-check timeouts of 100–5,000 ms, and startup timeout of 1–30 seconds. Readiness requires 2xx. The runner sends no arbitrary external URL or shell command, query string, redirect-following or proxy traffic; application code itself may still connect externally. Only typed top-level fields and declared contracts are inspected. Raw request/response values and source bytes are deliberately absent from reports, but project names and paths still appear. Use synthetic identifiers.
 
-The present scope is small trusted Python ASGI projects, not universal code simulation, production monitoring, security scanning or guaranteed bug detection. macOS, real production applications, hosted CI and live local-model inference remain future verification work.
+The present scope is small trusted Python ASGI projects, not universal code simulation, production monitoring, security scanning or guaranteed bug detection. macOS, real production applications and live local-model inference remain future verification work.
 
 The archived replay reports retain measured values and run IDs; their original machine identity hash has been redacted for repository distribution. They are not a live baseline.

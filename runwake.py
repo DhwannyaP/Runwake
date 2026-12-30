@@ -123,7 +123,12 @@ def main():
     parser.add_argument("--requests", type=int, default=40)
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--p95-budget-ms", type=int, default=180)
+    parser.add_argument("--port", type=int, help="Dashboard loopback port (default: 8765; 0 selects a free port)")
     args = parser.parse_args()
+    if args.port is not None and args.action != "dashboard":
+        parser.error("--port is only for dashboard")
+    if args.port is not None and not 0 <= args.port <= 65535:
+        parser.error("--port must be between 0 and 65535")
     try:
         if args.action in ("project-check", "project-watch", "project-load"):
             if args.manifest is None:
@@ -145,7 +150,7 @@ def main():
             parser.error("--manifest is only for project actions")
         if args.action == "dashboard":
             from dashboard import main as dashboard
-            return dashboard([])
+            return dashboard(["--port", str(args.port)] if args.port is not None else [])
         c = config()
         path = ROOT / c["source"]
         if args.action == "watch":
