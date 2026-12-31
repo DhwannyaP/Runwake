@@ -45,3 +45,9 @@ The archived replay reports retain measured values and run IDs; their original m
 - Dashboard CLI now accepts a separate loopback port; 69 tests passed on Windows (including four new port-option cases). Legacy smoke, the inventory project check and the four-stage functional demo passed.
 - Aftertone on 8765 and Runwake on 8767 ran concurrently and answered health/report queries; both listeners were released.
 - The workflow now pins checkout and setup-python to verified v7 commit SHAs. Hosted verification of this maintenance change is tracked on the Actions page.
+
+## December 31 maintenance
+
+- Shared bounded JSON reader rejects oversized and excessively nested report files instead of taking down the dashboard. Invalid UTC timestamps do not become comparison evidence, and non-finite relative p95 changes are explicitly unavailable.
+- Added five regression tests covering malformed report input, extreme timestamps/metrics and real dashboard HTTP/CLI behavior. Pinned Python 3.12 suite: 74 passed on Linux (11.02s) and Windows (12.73s); legacy smoke, inventory check and four-stage functional demo passed on Windows.
+- These are local report-processing reliability checks, not an expansion of workload or security guarantees.

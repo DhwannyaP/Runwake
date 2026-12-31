@@ -8,6 +8,8 @@ import math
 from pathlib import Path
 import re
 
+from regression import read_report_json as read_report
+
 ROOT = Path(__file__).resolve().parent
 ID = re.compile(r"[0-9a-f]{32}")
 ASSETS = {
@@ -28,14 +30,6 @@ def number(val):
 
 def clean_text(val, limit=300):
     return "".join(ch if ch.isprintable() else " " for ch in val[:limit]) if isinstance(val, str) else ""
-
-
-def read_report(path):
-    with path.open("rb") as file:
-        raw = file.read(262145)
-    if len(raw) > 262144:
-        raise ValueError("Oversized report")
-    return json.loads(raw)
 
 
 def contract_checks(value):
@@ -92,14 +86,9 @@ def report(path, value=None):
     load_status = load.get("verdict") if isinstance(load, dict) else None
     if not isinstance(load_status, str) or load_status not in VERDICTS | {"not_run"}:
         load_status = verdict if isinstance(metrics, dict) or "baseline_runs" in value else "not_run"
-    recorded = datetime.fromtimestamp(modified, timezone.utc)
-    if isinstance(value.get("recorded_at"), str):
-        try:
-            parsed = datetime.fromisoformat(value["recorded_at"])
-            if parsed.tzinfo:
-                recorded = parsed.astimezone(timezone.utc)
-        except ValueError:
-            pass
+    recorded_at = timestamp(value)
+    # File mtime is a display fallback only, never comparison evidence.
+    recorded = recorded_at or datetime.fromtimestamp(modified, timezone.utc)
     return {
         "id": path.stem,
         "time": recorded.isoformat(),
@@ -110,7 +99,7 @@ def report(path, value=None):
         "project": project,
         "checks": checks,
         "context_key": display_context,
-        "comparison_key": comparison_key if timestamp(value) is not None and load_p95(value) is not None else None,
+        "comparison_key": comparison_key if recorded_at is not None and load_p95(value) is not None else None,
         "load": load_status,
         "budget": number(value.get("p95_budget_ms")),
         "source": clean_text(value.get("source_sha256"), 12),

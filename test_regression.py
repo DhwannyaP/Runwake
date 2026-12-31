@@ -48,3 +48,68 @@ def test_generic_absolute_budget_and_history_abstention():
     for extra in ({"latency_samples":19}, {"completed":19}, {"attempted":19}, {"timeouts":1},
                   {"p95_ms":float("inf")}, {"latency_samples":20.0}):
         assert load_p95(current | {"measured":metrics | extra}) is None
+
+
+def test_timestamp_utc_overflow_abstains():
+    current = row("c",20)
+    overflow = row("b",15,recorded_at="0001-01-01T00:00:00+01:00")
+    assert compare_history(overflow,[row("a",5)])["state"] == "unavailable"
+    assert compare_history(current,[overflow])["state"] == "unavailable"
+
+
+def test_nonfinite_relative_change_abstains():
+    import json
+    current = row("c",20, measured=METRICS | {"p95_ms":1e12})
+    prior = row("a",5, measured=METRICS | {"p95_ms":5e-324})
+    result = compare_history(current,[prior])
+    assert result["state"] == "comparable"
+    assert result["reference_run_id"] == prior["run_id"]
+    assert result["latency_changes"] == []
+    assert "finite numeric range" in result["warnings"][0]
+    json.dumps(result,allow_nan=False)
+
+
+def test_read_report_bounds_and_nesting(tmp_path):
+    import json
+    from regression import read_report, MAX_REPORT_BYTES
+    current = row("c",20)
+    path = tmp_path/(current["run_id"]+".json")
+    encoded = json.dumps(current).encode()
+    path.write_bytes(encoded+b" "*(MAX_REPORT_BYTES-len(encoded)))
+    assert read_report(path) == current
+    # Valid prefix across the reader's entire old bounded read, followed by junk.
+    path.write_bytes(encoded+b" "*(MAX_REPORT_BYTES+1-len(encoded))+b"x")
+    with pytest.raises(ValueError,match="Oversized report"):
+        read_report(path)
+    path.write_bytes(b"["*10000+b"0"+b"]"*10000)
+    with pytest.raises(ValueError):
+        read_report(path)
+
+
+def test_regression_cli_bad_history_and_current(tmp_path):
+    import json
+    import subprocess
+    import sys
+    from pathlib import Path
+    from regression import MAX_REPORT_BYTES
+    root = Path(__file__).resolve().parent
+    current = row("c",20)
+    current_path = tmp_path/(current["run_id"]+".json")
+    current_path.write_text(json.dumps(current))
+    prior = row("a",5)
+    (tmp_path/(prior["run_id"]+".json")).write_text(json.dumps(prior))
+    oversized = row("b",19)
+    raw = json.dumps(oversized).encode()
+    bad_path = tmp_path/(oversized["run_id"]+".json")
+    bad_path.write_bytes(raw+b" "*(MAX_REPORT_BYTES+1-len(raw))+b"x")
+    (tmp_path/("d"*32+".json")).write_bytes(b"["*10000+b"0"+b"]"*10000)
+    args = [sys.executable,"-B",str(root/"regression.py")]
+    result = subprocess.run(args+[str(current_path),"--history",str(tmp_path)],
+                            capture_output=True,text=True,timeout=10)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["reference_run_id"] == prior["run_id"]
+    result = subprocess.run(args+[str(bad_path),"--history",str(tmp_path)],
+                            capture_output=True,text=True,timeout=10)
+    assert result.returncode == 2
+    assert "Cannot read report: Oversized report" in result.stderr
+    assert "Traceback" not in result.stderr

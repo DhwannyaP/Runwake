@@ -119,3 +119,53 @@ def test_dashboard_cli_rejects_invalid_port(args):
     )
     assert result.returncode == 2
     assert "--port" in result.stderr
+
+
+def test_dashboard_cli_malformed_reports_do_not_break_feed(tmp_path):
+    import queue
+    import subprocess
+    import sys
+    from pathlib import Path
+    from test_regression import row, METRICS
+    root = Path(__file__).resolve().parent
+    # Deliberate extreme numbers, an unrepresentable timestamp, and a
+    # size-bounded JSON file that exceeds the standard parser recursion depth.
+    current = row("c",20,schema_version=1,measured=METRICS | {"p95_ms":1e12})
+    prior = row("a",5,schema_version=1,measured=METRICS | {"p95_ms":5e-324})
+    bad_stamp = row("b",15,schema_version=1,recorded_at="0001-01-01T00:00:00+01:00")
+    for r in (current,prior,bad_stamp):
+        (tmp_path/(r["run_id"]+".json")).write_text(json.dumps(r))
+    (tmp_path/("d"*32+".json")).write_bytes(b"["*10000+b"0"+b"]"*10000)
+    proc = subprocess.Popen(
+        [sys.executable,"-B",str(root/"dashboard.py"),"--port","0","--reports",str(tmp_path)],
+        stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,cwd=root,
+    )
+    lines = queue.Queue()
+    reader = Thread(target=lambda: lines.put(proc.stdout.readline()),daemon=True)
+    reader.start()
+    try:
+        line = lines.get(timeout=15).strip()
+        assert line.startswith("Runwake dashboard: http://127.0.0.1:"),line
+        url = line.split("Runwake dashboard: ",1)[1]
+        with httpx.Client(base_url=url,trust_env=False,timeout=3) as client:
+            response = client.get("/api/runs")
+            assert response.status_code == 200
+            feed = response.json()
+            assert feed["unreadable"] == 1
+            runs = {r["id"]:r for r in feed["runs"]}
+            assert set(runs)=={current["run_id"],prior["run_id"],bad_stamp["run_id"]}
+            assert runs[bad_stamp["run_id"]]["comparison_key"] is None
+            assert runs[bad_stamp["run_id"]]["comparison"]["state"] == "unavailable"
+            comp = runs[current["run_id"]]["comparison"]
+            assert comp["reference_run_id"] == prior["run_id"]
+            assert comp["latency_changes"] == []
+            assert "finite numeric range" in comp["warnings"][0]
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+        reader.join(timeout=5)
+        proc.stdout.close()

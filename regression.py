@@ -4,7 +4,7 @@ A historical observation is not a baseline or a causal diagnosis.
 Missing compatibility, ordering or measurement evidence means abstention.
 """
 import argparse
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 import math
 from pathlib import Path
@@ -13,6 +13,7 @@ import re
 ID = re.compile(r"[a-f0-9]{32}")
 SAFE_CHECK = re.compile(r"[a-zA-Z0-9_.-]{1,80}")
 VERDICTS = {"pass", "failure", "inconclusive", "infrastructure"}
+MAX_REPORT_BYTES = 262144
 
 
 def valid_number(value):
@@ -27,8 +28,8 @@ def run_id(row):
 def timestamp(row):
     try:
         stamp = datetime.fromisoformat(row["recorded_at"].replace("Z", "+00:00"))
-        return stamp if stamp.tzinfo is not None else None
-    except (AttributeError, KeyError, TypeError, ValueError):
+        return stamp.astimezone(timezone.utc) if stamp.tzinfo is not None else None
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
         return None
 
 
@@ -58,7 +59,7 @@ def context(row):
         return None
     try:
         return json.dumps(c, allow_nan=False, sort_keys=True, separators=(",", ":"))
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, RecursionError):
         return None
 
 
@@ -155,16 +156,31 @@ def compare_history(current, reports):
     # Single-request times are not a distribution, and are not compared as regressions.
     prev, curr = load_p95(reference), load_p95(current)
     if project == ("demo",) and prev is not None and curr is not None and prev > 0:
-        result["latency_changes"].append(dict(id="p95", previous_ms=prev, current_ms=curr,
-                        delta_ms=round(curr-prev, 3), percent=round(100*(curr-prev)/prev, 2)))
+        percent = 100*(curr-prev)/prev
+        if math.isfinite(percent):
+            result["latency_changes"].append(dict(id="p95", previous_ms=prev, current_ms=curr,
+                            delta_ms=round(curr-prev, 3), percent=round(percent, 2)))
+        else:
+            result["warnings"].append("Relative p95 change is outside the finite numeric range")
     else:
         result["warnings"].append("No comparable repeated-load p95; endpoint timings are observational only")
     return result
 
 
-def read_report(path):
+def read_report_json(path):
+    """Read a complete, bounded report; treat parser nesting failure as invalid input."""
     with path.open("rb") as file:
-        data = json.loads(file.read(262145))
+        raw = file.read(MAX_REPORT_BYTES + 1)
+    if len(raw) > MAX_REPORT_BYTES:
+        raise ValueError("Oversized report")
+    try:
+        return json.loads(raw)
+    except RecursionError as exc:
+        raise ValueError("Report JSON is too deeply nested") from exc
+
+
+def read_report(path):
+    data = read_report_json(path)
     if not isinstance(data, dict) or run_id(data) != path.stem:
         raise ValueError("Invalid report file")
     return data
@@ -175,7 +191,10 @@ def main():
     parser.add_argument("report", type=Path)
     parser.add_argument("--history", type=Path, default=Path(__file__).resolve().parent/"reports")
     args = parser.parse_args()
-    current = read_report(args.report)
+    try:
+        current = read_report(args.report)
+    except (ValueError, OSError) as exc:
+        parser.error(f"Cannot read report: {exc}")
     history = []
     for path in sorted(args.history.glob("*.json"))[:2000]:
         if not ID.fullmatch(path.stem) or path.is_symlink():
