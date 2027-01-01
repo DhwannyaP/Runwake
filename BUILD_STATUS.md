@@ -51,3 +51,9 @@ The archived replay reports retain measured values and run IDs; their original m
 - Shared bounded JSON reader rejects oversized and excessively nested report files instead of taking down the dashboard. Invalid UTC timestamps do not become comparison evidence, and non-finite relative p95 changes are explicitly unavailable.
 - Added five regression tests covering malformed report input, extreme timestamps/metrics and real dashboard HTTP/CLI behavior. Pinned Python 3.12 suite: 74 passed on Linux (11.02s) and Windows (12.73s); legacy smoke, inventory check and four-stage functional demo passed on Windows.
 - These are local report-processing reliability checks, not an expansion of workload or security guarantees.
+
+## January 1 maintenance
+
+- Reproduced false passes when a project response contained contradictory duplicate JSON keys or nonstandard NaN values. Reproduced an excessively nested response that was reported as infrastructure failure. Typed-field checks now fail ambiguous or invalid JSON and report excessive nesting as inconclusive, while later checks continue.
+- Six added live regression cases; Linux Python 3.12 suite: 80 passed in 14.30s. CLI duplicate-key and NaN fixtures exit 1, excessive nesting exits 2, and valid nested JSON exits 0. Legacy smoke, inventory project check, and four-stage functional demo passed.
+- Windows Python 3.12.14 suite: 80 passed in 33.37s. Legacy smoke, inventory check, four-stage functional demo and duplicate-key/NaN/deep/valid CLI exit-code checks passed.

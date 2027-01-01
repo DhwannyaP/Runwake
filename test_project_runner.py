@@ -95,3 +95,28 @@ def test_typed_equality():
     assert pr._typed_equal({"a":[1,True]}, {"a":[1,True]})
     assert not pr._typed_equal({"a":[1,True]}, {"a":[True,1]})
     assert not pr._typed_equal(1,1.0)
+
+
+@pytest.mark.parametrize(("body", "verdict", "detail"), [
+    (b'{"units":99,"units":7}', "failure", "invalid or ambiguous"),
+    (b'{"units":7,"other":{"duplicate":1,"duplicate":2}}', "failure", "invalid or ambiguous"),
+    (b'{"units":7,"other":NaN}', "failure", "invalid or ambiguous"),
+    (b'{"units":7,"other":Infinity}', "failure", "invalid or ambiguous"),
+    (b'{"units":7,"other":'+b'['*10000+b'0'+b']'*10000+b'}',
+     "inconclusive", "too deeply nested"),
+    (b'{"units":7,"other":{"legitimate":[true,null,5]}}', "pass", "typed JSON"),
+])
+def test_live_strict_response_json(tmp_path, body, verdict, detail):
+    conf = pr.load_manifest(fixture(tmp_path))
+    app = tmp_path / "app.py"
+    app.write_text(APP.replace("from fastapi import FastAPI", "from fastapi import FastAPI, Response")
+                   .replace("return {'units': units(), 'token': 'SECRET_RESPONSE'}",
+                            f"return Response({body!r}, media_type='application/json')"),
+                   encoding="utf8")
+    report = pr.check_project(conf)
+    assert report["verdict"] == verdict, report
+    first, second = report["checks"]
+    assert first["verdict"] == verdict and first["completed"]
+    assert detail in first["detail"]
+    assert second["verdict"] == "pass"
+    assert "duplicate" not in json.dumps(report)

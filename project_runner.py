@@ -173,6 +173,19 @@ def _typed_equal(a,b):
         return len(a)==len(b) and all(_typed_equal(x,y) for x,y in zip(a,b))
     return a == b
 
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object key")
+        result[key] = value
+    return result
+
+
+def _reject_constant(_):
+    raise ValueError("Nonstandard JSON numeric constant")
+
+
 def _one(client, check):
     start = time.perf_counter()
     verdict, detail = "failure", "Contract failed"
@@ -201,14 +214,18 @@ def _one(client, check):
                 else:
                     completed = True
                     try:
-                        body = json.loads(data)
+                        body = json.loads(data, object_pairs_hook=_unique_object,
+                                          parse_constant=_reject_constant)
+                        mismatch = [k for k,v in check["fields"].items() if not isinstance(body,dict) or k not in body or not _typed_equal(body[k],v)]
+                    except RecursionError:
+                        verdict, detail = "inconclusive", "Response JSON is too deeply nested to inspect"
                     except (ValueError, UnicodeError):
-                        body = None
-                    mismatch = [k for k,v in check["fields"].items() if not isinstance(body,dict) or k not in body or not _typed_equal(body[k],v)]
-                    if mismatch:
-                        detail = f"Expected typed JSON fields did not match ({len(mismatch)} of {len(check['fields'])})"
+                        detail = "Response is invalid or ambiguous JSON"
                     else:
-                        verdict, detail = "pass", f"HTTP {r.status_code} and {len(check['fields'])} typed JSON field(s) matched"
+                        if mismatch:
+                            detail = f"Expected typed JSON fields did not match ({len(mismatch)} of {len(check['fields'])})"
+                        else:
+                            verdict, detail = "pass", f"HTTP {r.status_code} and {len(check['fields'])} typed JSON field(s) matched"
     except httpx.TimeoutException:
         timed_out = True
         detail = "Request timed out"
